@@ -1,0 +1,126 @@
+{
+  "realm": "ebank",
+  "enabled": true,
+  "displayName": "E-Bank",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "CLIENT",
+        "description": "Client E-Bank : dépose et consulte ses propres demandes de crédit"
+      },
+      {
+        "name": "CONSEILLER",
+        "description": "Conseiller : traite les demandes et accède au tableau de bord"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ebank-angular",
+      "name": "E-Bank Angular",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      }
+    },
+    {
+      "clientId": "ebank-cli",
+      "name": "E-Bank CLI (tests Postman / curl)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "mohammed",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Mohammed",
+      "lastName": "Alaoui",
+      "email": "mohammed@gmail.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "mohammed123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "imane",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Imane",
+      "lastName": "Bennani",
+      "email": "imane@gmail.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "imane123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "yassine",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Yassine",
+      "lastName": "Tazi",
+      "email": "yassine@gmail.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "yassine123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "conseiller",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sara",
+      "lastName": "Idrissi",
+      "email": "conseiller@gmail.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "conseiller123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CONSEILLER"
+      ]
+    }
+  ]
+}
