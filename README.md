@@ -363,3 +363,159 @@ Cette première partie a permis de mettre en place une architecture microservice
 OpenFeign permet la communication entre les microservices, et Resilience4J apporte un mécanisme destiné à gérer les défaillances des appels distants. Enfin, les tests REST et la documentation Swagger UI permettent de vérifier et d'explorer les API développées.
 
 Cette architecture constitue une base pour la suite du projet, qui pourra compléter les fonctionnalités métier et approfondir les mécanismes de résilience et de validation.
+
+
+
+---
+
+# Partie 2 : Agent IA et intégration MCP
+
+## 10. Présentation de la partie 2
+
+Cette deuxième partie consiste à enrichir l'application E-Bank en intégrant un agent intelligent basé sur Spring AI. L'objectif est de permettre aux utilisateurs d'interagir avec les fonctionnalités bancaires à travers une interface conversationnelle.
+
+L'agent IA utilise les fonctionnalités exposées par les microservices Customer-Service et EBank-Service via le protocole MCP (Model Context Protocol).
+
+Le chatbot peut ainsi accéder aux outils disponibles pour récupérer les informations des clients et de leurs comptes bancaires.
+
+Trois modes d'interaction sont prévus : un client REST pour tester l'agent, un bot Telegram et un bot Discord.
+
+## 11. Objectifs de la partie 2
+
+Les objectifs de cette partie sont les suivants :
+
+- Développer un agent IA basé sur Spring AI.
+- Exposer les fonctionnalités de Customer-Service via MCP.
+- Exposer les fonctionnalités d'EBank-Service via MCP.
+- Connecter les outils MCP à l'agent IA.
+- Tester les fonctionnalités des microservices avec un MCP Client.
+- Permettre à l'agent IA de communiquer avec les microservices à travers MCP.
+- Tester l'agent IA avec un client REST.
+- Intégrer un chatbot Telegram.
+- Intégrer un chatbot Discord.
+
+## 12. Architecture du projet (Partie 2)
+
+La deuxième partie introduit un nouveau microservice nommé EBank-Bot-Service, responsable de l'intégration de l'agent IA.
+
+Ce service utilise Spring AI pour communiquer avec le modèle de langage OpenAI et MCP pour accéder aux fonctionnalités exposées par les microservices existants.
+
+### Architecture partie 2
+
+![Architecture Partie 2](screenshots/Partie2/architecturePartie2.png)
+
+L'architecture repose sur les composants suivants :
+
+- **EBank-Bot-Service :** microservice responsable de l'agent IA et de la gestion des interactions conversationnelles.
+- **Spring AI :** framework utilisé pour intégrer le modèle de langage et gérer les interactions avec l'agent.
+- **OpenAI :** modèle de langage utilisé pour comprendre les messages et générer les réponses.
+- **MCP Client :** composant permettant à l'agent IA de découvrir et d'utiliser les outils exposés par les microservices.
+- **Customer-Service :** expose les fonctionnalités relatives à la gestion des clients via MCP.
+- **EBank-Service :** expose les fonctionnalités relatives aux comptes bancaires via MCP.
+- **Telegram Bot :** permet aux utilisateurs d'interagir avec l'agent IA depuis Telegram.
+- **Discord Bot :** fournit une autre interface conversationnelle pour accéder à l'agent.
+
+Les microservices existants conservent leurs responsabilités métier. EBank-Bot-Service constitue une couche supplémentaire permettant d'accéder à leurs fonctionnalités à travers une interface conversationnelle.
+
+## 13. Technologies utilisées
+
+- **Spring AI :** intégration de l'intelligence artificielle dans l'application Spring Boot.
+- **OpenAI :** modèle de langage utilisé par l'agent IA.
+- **MCP (Model Context Protocol) :** protocole permettant d'exposer et d'utiliser les fonctionnalités des microservices sous forme d'outils.
+- **MCP Client :** connexion aux outils MCP disponibles.
+- **Telegram Bot API :** intégration du chatbot Telegram.
+- **Discord Bot :** intégration du chatbot Discord.
+- **Spring Boot :** développement du microservice EBank-Bot-Service.
+- **Java 21 :** langage de programmation.
+- **Maven :** gestion des dépendances et construction du projet.
+
+## 14. Étapes de réalisation
+
+### 14.1. Création d'EBank-Bot-Service
+
+Un nouveau module Spring Boot nommé `ebank-bot-service` a été ajouté au projet.
+
+Ce microservice constitue le point central de l'intégration de l'agent IA. Il est chargé de recevoir les messages des différents clients conversationnels, de les transmettre à l'agent et de retourner les réponses générées.
+
+### 14.2. Intégration de Spring AI et OpenAI
+
+Spring AI a été intégré afin de permettre à l'application de communiquer avec le modèle de langage OpenAI.
+
+L'agent IA utilise les capacités du modèle pour comprendre les messages de l'utilisateur et déterminer les fonctionnalités nécessaires pour répondre aux demandes.
+
+La clé API OpenAI est configurée séparément dans l'environnement d'exécution et ne doit pas être enregistrée dans le dépôt Git.
+
+### 14.3. Exposition des fonctionnalités de Customer-Service via MCP
+
+Les fonctionnalités de Customer-Service ont été exposées sous forme d'outils MCP.
+
+Cette intégration permet à l'agent IA d'accéder aux opérations relatives aux clients sans modifier la responsabilité principale du microservice.
+
+### 14.4. Exposition des fonctionnalités d'EBank-Service via MCP
+
+Les fonctionnalités d'EBank-Service ont également été exposées via MCP.
+
+L'agent IA peut ainsi utiliser les outils disponibles pour accéder aux informations relatives aux comptes bancaires.
+
+### 14.5. Intégration du MCP Client dans l'agent IA
+
+Le MCP Client permet à l'agent IA de communiquer avec les serveurs MCP exposés par les microservices.
+
+Grâce à cette intégration, l'agent peut utiliser les outils disponibles en fonction de la demande de l'utilisateur.
+
+### 14.6. Intégration du chatbot Telegram
+
+Un bot Telegram a été intégré à EBank-Bot-Service.
+
+Il permet aux utilisateurs d'envoyer des messages à l'agent IA et de recevoir ses réponses directement depuis Telegram.
+
+### 14.7. Intégration du chatbot Discord
+
+Un bot Discord a également été intégré à EBank-Bot-Service.
+
+Il permet d'interagir avec le même agent IA depuis Discord et d'accéder aux fonctionnalités bancaires exposées via MCP.
+
+## 15. Tests et résultats
+
+Les tests de cette partie permettent de vérifier le fonctionnement de l'agent IA, la communication MCP et l'intégration des différents clients conversationnels.
+
+Les captures correspondantes sont regroupées dans le dossier `screenshots/Partie2/`.
+
+### 15.1. Test de l'agent IA avec un client REST
+
+![Test de l'agent IA avec REST Client](screenshots/Partie2/agent-rest-client.png)
+
+### 15.2. Test des outils MCP de Customer-Service
+
+![Test des outils MCP Customer-Service](screenshots/Partie2/mcp-customer-service.png)
+
+### 15.3. Test des outils MCP d'EBank-Service
+
+![Test des outils MCP EBank-Service](screenshots/Partie2/mcp-ebank-service.png)
+
+### 15.4. Test du chatbot Telegram
+
+![Test du chatbot Telegram](screenshots/Partie2/telegram-bot.png)
+
+### 15.5. Test du chatbot Discord
+
+![Test du chatbot Discord](screenshots/Partie2/discord-bot.png)
+
+## 16. Historique des commits de la partie 2
+
+Les principales étapes de réalisation de cette partie sont retracées dans l'historique Git :
+
+1. `Initialize Part 2: add ebank-bot service`
+2. `Expose customer service tools via MCP and integrate them into AI agent`
+3. `Expose EBank service tools via MCP and integrate them into AI agent`
+4. `Integrate Discord and Telegram bots with AI agent`
+
+## 17. Conclusion de la partie 2
+
+Cette deuxième partie a permis d'enrichir l'application E-Bank avec un agent IA basé sur Spring AI.
+
+L'utilisation de MCP permet à l'agent d'accéder aux fonctionnalités des microservices existants sans remettre en cause leur séparation des responsabilités.
+
+L'intégration de Telegram et Discord offre plusieurs moyens d'interagir avec l'application bancaire à travers une interface conversationnelle.
+
+Cette évolution constitue une nouvelle étape dans le développement de l'application et prépare l'intégration d'une interface frontend permettant aux utilisateurs d'accéder directement aux fonctionnalités de la plateforme.
