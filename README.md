@@ -771,3 +771,221 @@ Le nouveau microservice `credit-service` prend en charge la création et la gest
 L'intégration de Kafka et du mécanisme Outbox prépare la transmission des événements métier. Enfin, l'extension de MCP permet de connecter les fonctionnalités de crédit au bot Telegram et de mettre en place la liaison des comptes.
 
 Cette évolution complète les fonctionnalités backend de l'application et prépare les prochaines étapes du projet.
+
+---
+
+# Partie 4 : Gestion des notifications avec Kafka
+
+## 25. Présentation de la partie 4
+
+Cette quatrième partie consiste à mettre en place un système de notifications pour compléter le processus de gestion des demandes de crédit.
+
+Un nouveau microservice nommé `notification-service` a été développé. Son rôle est de recevoir les événements publiés par `credit-service` à travers Apache Kafka, puis de les transformer en notifications enregistrées dans sa propre base de données.
+
+Lorsqu'un conseiller accepte ou refuse une demande de crédit, un événement est publié sur le topic Kafka `credit.decided`. Le microservice de notification consomme cet événement et crée une notification destinée à l'utilisateur concerné.
+
+Le client peut ensuite consulter ses notifications, vérifier leur état de lecture et connaître le nombre de notifications non lues.
+
+## 26. Objectifs de la partie 4
+
+Les objectifs de cette partie sont les suivants :
+
+- Développer le microservice `notification-service`.
+- Mettre en place un consommateur Kafka pour recevoir les événements liés aux décisions de crédit.
+- Exploiter les événements publiés sur le topic `credit.decided`.
+- Enregistrer les notifications dans une base de données dédiée.
+- Permettre à un utilisateur de consulter ses notifications.
+- Permettre de marquer une notification comme lue.
+- Fournir le nombre de notifications non lues.
+- Tester le fonctionnement du consommateur Kafka et des endpoints REST.
+
+## 27. Architecture du projet (Partie 4)
+
+Cette partie introduit un nouveau microservice qui complète le fonctionnement de `credit-service`.
+
+| Composant | Port | Rôle |
+|---|---:|---|
+| Credit-Service | 8059 | Gestion des demandes et publication des événements de décision |
+| Kafka | 9092 | Transport des événements métier |
+| Notification-Service | 8060 (interne) / 8061 (hôte) | Consommation des événements et gestion des notifications |
+
+Le fonctionnement repose sur le principe suivant :
+
+1. Un client dépose une demande de crédit.
+2. Un conseiller accepte ou refuse cette demande.
+3. `credit-service` enregistre la décision et publie un événement sur Kafka.
+4. `notification-service` consomme l'événement depuis le topic `credit.decided`.
+5. Une notification est créée et enregistrée dans la base de données du service.
+6. Le client authentifié peut consulter ses notifications à travers les API REST.
+
+Le consommateur Kafka utilise une configuration adaptée à l'exécution dans Docker. Il communique avec le broker à travers le listener interne `kafka:29092`, tandis que Kafka reste accessible depuis la machine hôte sur le port `9092`.
+
+## 28. Technologies utilisées
+
+- **Spring Boot** : développement du microservice Notification-Service.
+- **Spring Web** : exposition des API REST.
+- **Spring Data JPA** : gestion de la persistance des notifications.
+- **H2 Database** : stockage des notifications.
+- **Apache Kafka** : transmission des événements de décision.
+- **Spring Kafka** : configuration du producteur et du consommateur Kafka.
+- **Spring Security** : sécurisation des endpoints.
+- **OAuth2 Resource Server** : validation des jetons JWT.
+- **Keycloak** : authentification et gestion des rôles.
+- **Docker** : conteneurisation et exécution des composants de l'infrastructure.
+- **Swagger UI / OpenAPI** : documentation et consultation des API REST.
+- **Maven** : gestion des dépendances et exécution des tests.
+- **Java 21** : langage de programmation.
+
+## 29. Étapes de réalisation
+
+### 29.1. Création du microservice Notification-Service
+
+Un nouveau module Spring Boot nommé `notification-service` a été ajouté au projet.
+
+Ce microservice possède une organisation en couches permettant de séparer les responsabilités liées à la réception des événements, à la gestion des notifications et à l'accès aux données.
+
+Les principales classes développées sont :
+
+- `Notification` : représente une notification enregistrée en base de données.
+- `NotificationRepository` : assure l'accès aux notifications avec Spring Data JPA.
+- `NotificationService` : regroupe la logique métier de création et de consultation des notifications.
+- `NotificationController` : expose les endpoints REST destinés aux utilisateurs.
+- `NotificationServiceApplication` : classe principale de démarrage du microservice.
+
+Le service utilise une base de données H2 dédiée, configurée avec une persistance sur fichier.
+
+### 29.2. Configuration du consommateur Kafka
+
+Le microservice utilise Spring Kafka pour recevoir les événements publiés par `credit-service`.
+
+Un listener nommé `DecisionEventListener` a été développé pour écouter le topic :
+
+`credit.decided`
+
+La classe `CreditEvent` permet de représenter les informations reçues dans l'événement.
+
+Lorsqu'un événement de décision est consommé, le listener transmet les informations nécessaires à la couche métier afin de créer une notification associée à l'utilisateur concerné.
+
+La configuration Kafka définit notamment :
+
+- L'adresse du broker Kafka.
+- Le groupe de consommateurs `notification-service`.
+- Les désérialiseurs des clés et des valeurs.
+- La stratégie de lecture des messages lors du démarrage du consommateur.
+
+### 29.3. Gestion des notifications
+
+La couche `NotificationService` prend en charge les opérations liées aux notifications.
+
+Elle permet notamment :
+
+- D'enregistrer une nouvelle notification à partir d'un événement consommé.
+- De récupérer les notifications associées à l'utilisateur connecté.
+- De mettre à jour l'état de lecture d'une notification.
+- De calculer le nombre de notifications non lues.
+
+Les notifications sont stockées dans la base de données propre à `notification-service`, indépendamment de celle de `credit-service`.
+
+### 29.4. Développement des API REST
+
+La classe `NotificationController` expose les endpoints permettant aux utilisateurs de consulter et de gérer leurs notifications.
+
+Les principales opérations sont les suivantes :
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/notifications/my` | Récupérer les notifications de l'utilisateur connecté |
+| GET | `/notifications/my/unread-count` | Consulter le nombre de notifications non lues |
+| PUT | `/notifications/{id}/read` | Marquer une notification comme lue |
+
+Les endpoints sont protégés par Spring Security. L'accès aux notifications est limité à l'utilisateur authentifié concerné.
+
+Une classe `SecurityConfig` assure la configuration de la sécurité et la validation des jetons JWT émis par Keycloak.
+
+### 29.5. Configuration de l'infrastructure Docker
+
+Le microservice a été intégré à l'infrastructure Docker définie dans `infra/docker-compose.yml`.
+
+Les services Kafka, Keycloak et Notification-Service peuvent ainsi être démarrés ensemble avec Docker Compose.
+
+Le port interne `8060` de Notification-Service est exposé sur le port `8061` de la machine hôte, afin d'éviter le conflit avec le port local déjà utilisé.
+
+La communication entre les conteneurs utilise le réseau Docker. Le consommateur Kafka se connecte au broker à travers l'adresse `kafka:29092`.
+
+La commande utilisée pour construire et démarrer les services est :
+
+```powershell
+docker compose -f .\infra\docker-compose.yml up -d --build
+```
+
+L'état des conteneurs peut être vérifié avec :
+
+```powershell
+docker compose -f .\infra\docker-compose.yml ps
+```
+
+Les logs du microservice permettent de suivre son démarrage et l'activité du consommateur Kafka :
+
+```powershell
+docker compose -f .\infra\docker-compose.yml logs -f notification-service
+```
+
+## 30. Tests et résultats
+
+Les captures d'écran de cette partie sont regroupées dans le dossier `screenshots/Partie4/`.
+
+### 30.1. Tests Maven de Notification-Service
+
+Les tests du microservice ont été exécutés avec Maven afin de vérifier les fonctionnalités couvertes par les tests unitaires.
+
+Commande utilisée :
+
+```powershell
+.\notification-service\mvnw.cmd -f .\notification-service\pom.xml clean test
+```
+
+![Résultat des tests Maven de Notification-Service](screenshots/Partie4/01-notification-service-tests.png)
+
+### 30.2. Structure du microservice Notification-Service
+
+La structure du projet présente les packages et les classes développés pour la gestion des notifications, la consommation Kafka, la sécurité et la persistance des données.
+
+![Structure de Notification-Service](screenshots/Partie4/02-notification-service-structure.png)
+
+### 30.3. Documentation des API avec Swagger UI
+
+La documentation des endpoints REST est accessible à l'adresse :
+
+`http://localhost:8061/swagger-ui/index.html`
+
+Elle permet de consulter les opérations disponibles dans `NotificationController` et les modèles de données associés.
+
+![Documentation Swagger du Notification Controller](screenshots/Partie4/03-notification-service-controller.png)
+
+### 30.4. Vérification des logs du consommateur Kafka
+
+Les logs du conteneur Notification-Service permettent de suivre le démarrage du microservice et l'activité du consommateur Kafka.
+
+Ils sont consultés avec la commande :
+
+```powershell
+docker compose -f .\infra\docker-compose.yml logs -f notification-service
+```
+
+![Logs du consommateur Kafka](screenshots/Partie4/04-kafka-consumer-logs.png)
+
+### 30.5. Résultats des notifications
+
+Cette capture présente le résultat de la consultation des notifications à travers l'API REST. Elle permet de visualiser les notifications retournées par le microservice après leur enregistrement.
+
+![Résultats des notifications](screenshots/Partie4/05-notifications-results.png)
+
+## 31. Conclusion de la partie 4
+
+Cette quatrième partie a permis d'ajouter un système de notifications à l'application E-Bank à travers un nouveau microservice indépendant.
+
+L'intégration de Kafka permet de transmettre les événements liés aux décisions de crédit de manière asynchrone. Le consommateur développé dans `notification-service` traite ces événements et enregistre les notifications dans une base de données dédiée.
+
+Les API REST permettent ensuite aux utilisateurs de consulter leurs notifications, de les marquer comme lues et de connaître le nombre de notifications non lues.
+
+Cette évolution complète le processus de gestion des demandes de crédit en ajoutant un mécanisme de notification découplé des opérations métier.
