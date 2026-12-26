@@ -519,3 +519,255 @@ L'utilisation de MCP permet à l'agent d'accéder aux fonctionnalités des micro
 L'intégration de Telegram et Discord offre plusieurs moyens d'interagir avec l'application bancaire à travers une interface conversationnelle.
 
 Cette évolution constitue une nouvelle étape dans le développement de l'application et prépare l'intégration d'une interface frontend permettant aux utilisateurs d'accéder directement aux fonctionnalités de la plateforme.
+
+# Partie 3 : Gestion des demandes de crédit, sécurité et intégration Telegram
+
+## 18. Présentation de la partie 3
+
+Cette troisième partie enrichit l'application E-Bank avec un système de gestion des demandes de crédit. Elle introduit un nouveau microservice, `credit-service`, chargé de gérer les demandes déposées par les clients et les décisions prises par les conseillers.
+
+La sécurité des opérations est assurée par Keycloak, qui permet l'authentification des utilisateurs et la gestion des rôles. Kafka est utilisé pour la publication des événements liés aux demandes de crédit, avec un mécanisme Outbox pour assurer leur publication après l'enregistrement en base de données.
+
+Enfin, cette partie étend l'intégration Telegram en permettant de lier un compte Telegram à un compte bancaire authentifié et d'exposer des fonctionnalités dédiées via MCP.
+
+## 19. Objectifs de la partie 3
+
+Les objectifs de cette partie sont les suivants :
+
+- Développer le microservice `credit-service`.
+- Permettre aux clients de déposer des demandes de crédit.
+- Permettre aux conseillers de consulter les demandes et de les accepter ou de les refuser avec un motif.
+- Mettre en place l'authentification et le contrôle d'accès avec Keycloak.
+- Séparer les autorisations selon les rôles des utilisateurs.
+- Publier les événements liés aux demandes de crédit à travers Kafka.
+- Mettre en place le mécanisme Outbox pour gérer la publication des événements.
+- Permettre la liaison entre un compte bancaire et un compte Telegram.
+- Exposer les fonctionnalités de liaison et de gestion des crédits via MCP.
+
+## 20. Architecture du projet (Partie 3)
+
+Cette partie introduit deux nouveaux composants principaux : `credit-service` et l'infrastructure Kafka/Keycloak.
+
+### Composants ajoutés
+
+| Composant | Port | Rôle |
+|---|---:|---|
+| Credit-Service | 8059 | Gestion des demandes de crédit et des décisions |
+| Keycloak | 8081 | Authentification et gestion des rôles |
+| Kafka | 9092 | Transport des événements liés aux crédits |
+
+Le microservice `credit-service` communique avec Keycloak pour vérifier les jetons JWT et contrôler les autorisations des utilisateurs. Il utilise également Kafka pour publier les événements métier liés aux demandes de crédit.
+
+Le mécanisme Outbox permet d'enregistrer les événements dans la base de données avant leur publication vers Kafka.
+
+L'intégration MCP permet au bot Telegram d'accéder aux fonctionnalités de liaison de compte et aux opérations liées aux demandes de crédit.
+
+## 21. Technologies utilisées
+
+- **Spring Boot** : développement du microservice Credit-Service.
+- **Spring Web** : création des API REST.
+- **Spring Data JPA** : gestion de la persistance des demandes et des événements.
+- **H2 Database** : stockage des données du microservice.
+- **Spring Security** : sécurisation des endpoints.
+- **OAuth2 Resource Server** : validation des jetons JWT.
+- **Keycloak** : gestion de l'authentification et des rôles.
+- **Apache Kafka** : transmission des événements métier.
+- **Outbox Pattern** : gestion fiable de la publication des événements.
+- **MCP (Model Context Protocol)** : exposition des fonctionnalités du service au bot.
+- **Swagger UI / OpenAPI** : documentation des API REST.
+- **Maven** : gestion des dépendances et exécution des tests.
+- **Java 21** : langage de programmation.
+
+## 22. Étapes de réalisation
+
+### 22.1. Création du microservice Credit-Service
+
+Un nouveau module Spring Boot nommé `credit-service` a été ajouté au projet.
+
+Ce microservice est responsable de la gestion des demandes de crédit. Son organisation reprend une architecture en couches, avec des packages dédiés aux entités, repositories, services, contrôleurs, configurations et DTO.
+
+Les principales entités développées sont :
+
+- `CreditRequest` : représente une demande de crédit.
+- `CreditStatus` : définit les différents états d'une demande.
+- `CreditChannel` : identifie le canal utilisé pour déposer une demande.
+
+Les opérations métier sont regroupées dans `CreditService`, tandis que `CreditController` expose les endpoints REST.
+
+Les demandes sont validées avant leur enregistrement. Le service prend notamment en compte les limites définies pour le montant et la durée du crédit.
+
+### 22.2. Gestion des demandes et des décisions
+
+Le service permet aux clients de déposer une demande de crédit et de consulter leurs propres demandes.
+
+Les conseillers disposent de fonctionnalités supplémentaires pour consulter les demandes et prendre une décision.
+
+Les opérations principales sont :
+
+- Création d'une demande de crédit.
+- Consultation des demandes du client connecté.
+- Consultation des demandes par le conseiller.
+- Consultation du tableau de bord des demandes.
+- Acceptation ou refus d'une demande avec un motif.
+- Consultation d'une demande selon les droits de l'utilisateur.
+
+Le contrôle d'accès distingue les clients des conseillers afin que chaque utilisateur puisse accéder uniquement aux opérations autorisées par son rôle.
+
+### 22.3. Mise en place de Keycloak
+
+Keycloak a été ajouté à l'infrastructure du projet afin de gérer l'authentification et les rôles des utilisateurs.
+
+Le serveur est accessible à l'adresse :
+
+`http://localhost:8081`
+
+La configuration utilise un realm nommé `ebank`.
+
+Les rôles applicatifs permettent de distinguer les deux catégories d'utilisateurs :
+
+- `CLIENT` : utilisateur pouvant déposer et consulter ses propres demandes.
+- `CONSEILLER` : utilisateur pouvant consulter les demandes et prendre des décisions.
+
+Le microservice `credit-service` est configuré comme OAuth2 Resource Server. Il récupère et valide les jetons JWT émis par Keycloak.
+
+Les rôles présents dans le jeton sont ensuite utilisés par Spring Security pour autoriser ou refuser l'accès aux endpoints.
+
+### 22.4. Mise en place de Kafka et du mécanisme Outbox
+
+Kafka a été ajouté à l'infrastructure pour permettre la transmission des événements liés aux opérations de crédit.
+
+Lorsqu'une demande est créée ou lorsqu'une décision est prise, un événement métier correspondant est préparé.
+
+Pour gérer la publication des événements, le mécanisme Outbox a été mis en place.
+
+Le principe consiste à enregistrer l'événement dans la base de données au moment de l'opération métier, puis à le publier vers Kafka après la validation de la transaction.
+
+Les principales classes développées comprennent :
+
+- `OutboxEvent` : représente un événement en attente de publication.
+- `OutboxEventRepository` : permet d'accéder aux événements enregistrés.
+- `OutboxService` : gère la publication des événements.
+- `CreditEvent` : représente les données d'un événement métier.
+- `Topics` : centralise les noms des topics Kafka.
+
+Cette organisation permet de limiter le risque de perdre un événement lorsque la publication vers Kafka échoue temporairement.
+
+### 22.5. Liaison d'un compte Telegram
+
+L'intégration Telegram a été étendue afin de permettre à un utilisateur authentifié de lier son compte Telegram à son compte bancaire.
+
+Le service utilise un mécanisme de code de liaison temporaire.
+
+Les principales classes ajoutées sont :
+
+- `TelegramLink` : représente la liaison entre un utilisateur et un compte Telegram.
+- `TelegramLinkCode` : représente un code temporaire de liaison.
+- `TelegramLinkService` : gère la génération et la validation des codes.
+- `TelegramLinkController` : expose les endpoints REST nécessaires à la liaison et à la consultation de son état.
+
+Cette fonctionnalité permet d'associer les interactions Telegram à un utilisateur identifié de l'application.
+
+### 22.6. Exposition des fonctionnalités via MCP
+
+Des outils MCP ont été ajoutés dans `credit-service` pour permettre au bot Telegram d'accéder aux fonctionnalités du service.
+
+Les fonctionnalités exposées concernent notamment :
+
+- La liaison d'un compte Telegram.
+- La vérification de l'état de liaison.
+- Les opérations liées aux demandes de crédit.
+- Le suivi des demandes lorsque les outils correspondants sont disponibles.
+
+La communication entre le bot et les outils MCP est protégée par un mécanisme de vérification de signature HMAC.
+
+Les classes `HmacSigner` et `BotSignatureVerifier` participent à la signature et à la vérification des requêtes.
+
+## 23. Tests et résultats
+
+Les tests et les captures de cette partie sont regroupés dans le dossier `screenshots/Partie3/`.
+
+### 23.1. Tests Maven de Credit-Service
+
+Les tests unitaires du microservice ont été exécutés avec Maven.
+
+Commande utilisée :
+
+```powershell
+.\credit-service\mvnw.cmd -f .\credit-service\pom.xml clean test
+```
+
+La capture présente le résultat de l'exécution des tests Maven.
+
+![Résultat des tests Maven de Credit-Service](screenshots/Partie3/01-credit-service-tests.png)
+
+### 23.2. Structure du microservice Credit-Service
+
+La structure du code source permet de visualiser l'organisation des packages et les différentes couches du microservice.
+
+![Structure de Credit-Service](screenshots/Partie3/02-credit-service-structure.png)
+
+### 23.3. Documentation des API avec Swagger UI
+
+Swagger UI permet de consulter les endpoints exposés par `credit-service` ainsi que les modèles de données utilisés par les API.
+
+URL :
+
+`http://localhost:8059/swagger-ui/index.html`
+
+#### Credit Controller
+
+![Documentation Swagger du Credit Controller](screenshots/Partie3/03-swagger-credit-controller.png)
+
+#### Telegram Link Controller
+
+![Documentation Swagger du Telegram Link Controller](screenshots/Partie3/04-swagger-telegram-link-controller.png)
+
+#### Schémas des données
+
+![Schémas OpenAPI de Credit-Service](screenshots/Partie3/05-swagger-schemas.png)
+
+### 23.4. Configuration de Keycloak
+
+Le serveur Keycloak est accessible à l'adresse :
+
+`http://localhost:8081`
+
+L'accès à la console d'administration est effectué avec le compte administrateur configuré pour l'environnement local.
+
+#### Accès à Keycloak
+
+![Page de connexion à Keycloak](screenshots/Partie3/06-keycloak-login.png)
+
+#### Console d'administration
+
+![Console d'administration Keycloak](screenshots/Partie3/07-keycloak-admin-console.png)
+
+#### Realm EBank
+
+Le realm `ebank` est utilisé pour la configuration des utilisateurs et des rôles de l'application.
+
+![Realm EBank dans Keycloak](screenshots/Partie3/08-keycloak-ebank-realm.png)
+
+#### Gestion des rôles
+
+Les rôles applicatifs sont configurés dans le realm `ebank`.
+
+![Rôles du realm EBank](screenshots/Partie3/09-keycloak-roles.png)
+
+#### Utilisateurs associés aux rôles
+
+Les captures suivantes présentent les utilisateurs associés aux rôles dans Keycloak.
+
+![Utilisateurs associés au rôle CLIENT](screenshots/Partie3/10-keycloak-role-users-1.png)
+
+![Utilisateurs associés au rôle CONSEILLER](screenshots/Partie3/11-keycloak-role-users-2.png)
+
+## 24. Conclusion de la partie 3
+
+Cette troisième partie a permis d'ajouter un système de gestion des demandes de crédit à l'application E-Bank.
+
+Le nouveau microservice `credit-service` prend en charge la création et la gestion des demandes, ainsi que les décisions des conseillers. Keycloak assure l'authentification et la gestion des autorisations selon les rôles des utilisateurs.
+
+L'intégration de Kafka et du mécanisme Outbox prépare la transmission des événements métier. Enfin, l'extension de MCP permet de connecter les fonctionnalités de crédit au bot Telegram et de mettre en place la liaison des comptes.
+
+Cette évolution complète les fonctionnalités backend de l'application et prépare les prochaines étapes du projet.
